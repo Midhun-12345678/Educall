@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ignite — Automated Reminder System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0b0f1a;
+      --surface: #111827;
+      --surface2: #1a2236;
+      --border: #1e2d45;
+      --accent: #3b82f6;
+      --accent2: #60a5fa;
+      --green: #10b981;
+      --red: #ef4444;
+      --amber: #f59e0b;
+      --text: #f1f5f9;
+      --muted: #64748b;
+      --muted2: #94a3b8;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── Background mesh ── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 60% 40% at 20% 10%, rgba(59,130,246,0.07) 0%, transparent 60%),
+        radial-gradient(ellipse 50% 60% at 80% 80%, rgba(16,185,129,0.05) 0%, transparent 60%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .wrap { position: relative; z-index: 1; max-width: 860px; margin: 0 auto; padding: 0 24px 80px; }
+
+    /* ── Header ── */
+    header {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 36px 0 48px;
+    }
+    .logo {
+      width: 44px; height: 44px;
+      background: linear-gradient(135deg, var(--accent), var(--green));
+      border-radius: 12px;
+      display: grid; place-items: center;
+      font-size: 20px;
+    }
+    .brand h1 {
+      font-family: 'Syne', sans-serif;
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+    }
+    .brand p { font-size: 13px; color: var(--muted2); margin-top: 2px; }
+
+    .status-bar {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted2);
+    }
+    .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+    .dot.green { background: var(--green); box-shadow: 0 0 8px var(--green); animation: pulse 2s infinite; }
+    .dot.amber { background: var(--amber); }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.5} }
+
+    /* ── Cards ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px;
+      margin-bottom: 20px;
+    }
+    .card-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      color: var(--muted2);
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .card-title span { font-size: 16px; }
+
+    /* ── Config banner ── */
+    .config-banner {
+      background: rgba(245,158,11,0.08);
+      border: 1px solid rgba(245,158,11,0.25);
+      border-radius: 10px;
+      padding: 14px 18px;
+      font-size: 13px;
+      color: var(--amber);
+      margin-bottom: 20px;
+      display: none;
+      align-items: flex-start;
+      gap: 10px;
+      line-height: 1.5;
+    }
+    .config-banner.show { display: flex; }
+
+    /* ── Upload zone ── */
+    .upload-zone {
+      border: 2px dashed var(--border);
+      border-radius: 12px;
+      padding: 36px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      position: relative;
+    }
+    .upload-zone:hover, .upload-zone.drag { border-color: var(--accent); background: rgba(59,130,246,0.04); }
+    .upload-zone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+    .upload-icon { font-size: 32px; margin-bottom: 12px; }
+    .upload-zone h3 { font-family: 'Syne', sans-serif; font-size: 15px; font-weight: 700; margin-bottom: 6px; }
+    .upload-zone p { font-size: 13px; color: var(--muted2); }
+
+    .audio-ready {
+      display: none;
+      align-items: center;
+      gap: 12px;
+      background: rgba(16,185,129,0.08);
+      border: 1px solid rgba(16,185,129,0.25);
+      border-radius: 10px;
+      padding: 14px 18px;
+      margin-top: 14px;
+    }
+    .audio-ready.show { display: flex; }
+    .audio-ready .icon { font-size: 20px; }
+    .audio-ready .info { flex: 1; }
+    .audio-ready .info strong { font-size: 14px; color: var(--green); }
+    .audio-ready .info p { font-size: 12px; color: var(--muted2); margin-top: 2px; }
+    .btn-sm {
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-family: 'DM Sans', sans-serif;
+      font-weight: 500;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface2);
+      color: var(--muted2);
+      transition: all 0.2s;
+    }
+    .btn-sm:hover { border-color: var(--accent); color: var(--accent2); }
+
+    audio { width: 100%; margin-top: 10px; border-radius: 8px; }
+
+    /* ── Phone input ── */
+    .input-group { position: relative; }
+    .input-group label {
+      display: block;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted2);
+      margin-bottom: 8px;
+      letter-spacing: 0.5px;
+    }
+    .phone-row { display: flex; gap: 10px; }
+    .input-group input {
+      flex: 1;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      font-size: 16px;
+      font-family: 'DM Sans', sans-serif;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.2s;
+      letter-spacing: 1px;
+    }
+    .input-group input:focus { border-color: var(--accent); }
+    .input-group input::placeholder { color: var(--muted); font-size: 14px; letter-spacing: 0; }
+
+    .btn-call {
+      padding: 14px 28px;
+      background: linear-gradient(135deg, var(--accent), #2563eb);
+      border: none;
+      border-radius: 10px;
+      color: #fff;
+      font-family: 'Syne', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn-call:hover { transform: translateY(-1px); box-shadow: 0 8px 24px rgba(59,130,246,0.3); }
+    .btn-call:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
+
+    .call-hint { font-size: 12px; color: var(--muted); margin-top: 10px; }
+
+    /* ── Progress bar ── */
+    .progress-container {
+      margin-bottom: 20px;
+    }
+    .progress-label {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      font-size: 13px;
+      color: var(--muted2);
+    }
+    .progress-bar {
+      height: 8px;
+      background: var(--surface2);
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--green));
+      width: 0%;
+      transition: width 0.3s ease;
+    }
+
+    /* ── Bulk preview table ── */
+    .preview-table {
+      margin: 20px 0;
+    }
+    .preview-table h4 {
+      font-size: 12px;
+      color: var(--muted2);
+      margin-bottom: 12px;
+      font-weight: 600;
+    }
+    .preview-table table {
+      width: 100%;
+      font-size: 12px;
+    }
+    .preview-table td {
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+      color: var(--text);
+    }
+    .preview-table td:last-child { border-bottom: none; }
+
+    /* ── Results table ── */
+    .results-table {
+      margin-top: 20px;
+    }
+    .results-table h4 {
+      font-size: 12px;
+      color: var(--muted2);
+      margin-bottom: 12px;
+      font-weight: 600;
+    }
+    .results-table table {
+      width: 100%;
+      font-size: 12px;
+    }
+    .results-table th {
+      background: var(--surface2);
+      padding: 8px 12px;
+      text-align: left;
+      font-weight: 600;
+      color: var(--muted2);
+      border-bottom: 1px solid var(--border);
+    }
+    .results-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid rgba(30,45,69,0.6);
+      color: var(--muted2);
+    }
+    .results-table .status-cell {
+      color: var(--text);
+      font-weight: 500;
+    }
+    .results-table .status-completed { color: var(--green); }
+    .results-table .status-in-progress { color: var(--accent2); }
+    .results-table .status-failed { color: var(--red); }
+    .results-table .status-queued { color: var(--amber); }
+
+    /* ── Buttons ── */
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 20px;
+      justify-content: flex-end;
+    }
+    .btn {
+      padding: 10px 20px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-family: 'DM Sans', sans-serif;
+      font-weight: 500;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface2);
+      color: var(--text);
+      transition: all 0.2s;
+    }
+    .btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent2); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn.primary {
+      background: linear-gradient(135deg, var(--accent), #2563eb);
+      border: none;
+      color: #fff;
+    }
+    .btn.primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(59,130,246,0.3); }
+    .btn.danger {
+      background: rgba(239,68,68,0.1);
+      border-color: rgba(239,68,68,0.3);
+      color: var(--red);
+    }
+    .btn.danger:hover:not(:disabled) { background: rgba(239,68,68,0.2); }
+
+    /* ── Toast ── */
+    .toast {
+      position: fixed;
+      top: 24px; right: 24px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 18px;
+      font-size: 13px;
+      max-width: 320px;
+      z-index: 999;
+      transform: translateX(120%);
+      transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1);
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+    }
+    .toast.show { transform: translateX(0); }
+    .toast.success { border-color: rgba(16,185,129,0.4); }
+    .toast.error { border-color: rgba(239,68,68,0.4); }
+
+    /* ── Call log ── */
+    .log-empty { text-align: center; padding: 32px; color: var(--muted); font-size: 14px; }
+
+    .log-table { width: 100%; border-collapse: collapse; }
+    .log-table th {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--muted);
+      padding: 10px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+    .log-table td {
+      padding: 12px;
+      font-size: 13px;
+      border-bottom: 1px solid rgba(30,45,69,0.6);
+      color: var(--muted2);
+    }
+    .log-table tr:last-child td { border-bottom: none; }
+    .log-table .phone { color: var(--text); font-weight: 500; font-size: 14px; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .badge.completed { background: rgba(16,185,129,0.12); color: var(--green); }
+    .badge.in-progress, .badge.initiated, .badge.ringing { background: rgba(59,130,246,0.12); color: var(--accent2); }
+    .badge.failed, .badge.busy, .badge.no-answer { background: rgba(239,68,68,0.12); color: var(--red); }
+    .badge.queued { background: rgba(245,158,11,0.12); color: var(--amber); }
+
+    .refresh-btn {
+      margin-left: auto;
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--muted2);
+      font-size: 12px;
+      padding: 5px 12px;
+      cursor: pointer;
+      font-family: 'DM Sans', sans-serif;
+      transition: all 0.2s;
+    }
+    .refresh-btn:hover { border-color: var(--accent); color: var(--accent2); }
+
+    .card-title-row { display: flex; align-items: center; margin-bottom: 20px; }
+    .card-title-row .card-title { margin-bottom: 0; }
+
+    /* ── Hidden ── */
+    .hidden { display: none !important; }
+
+    /* ── Setup steps ── */
+    .steps { display: flex; flex-direction: column; gap: 14px; }
+    .step { display: flex; gap: 14px; align-items: flex-start; }
+    .step-num {
+      width: 28px; height: 28px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 50%;
+      display: grid; place-items: center;
+      font-family: 'Syne', sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent2);
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+    .step-body strong { font-size: 14px; display: block; margin-bottom: 4px; }
+    .step-body p { font-size: 13px; color: var(--muted2); line-height: 1.5; }
+    .step-body code {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 1px 7px;
+      font-size: 12px;
+      color: var(--accent2);
+      font-family: monospace;
+    }
+    a { color: var(--accent2); }
+  </style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- Header -->
+  <header>
+    <div class="logo">📞</div>
+    <div class="brand">
+      <h1>Ignite</h1>
+      <p>Automated Reminder System</p>
+    </div>
+    <div class="status-bar">
+      <div class="dot" id="systemDot"></div>
+      <span id="systemStatus">Checking...</span>
+    </div>
+  </header>
+
+  <!-- Config warning -->
+  <div class="config-banner" id="configBanner">
+    ⚠️ &nbsp;
+    <div>
+      <strong>Twilio not configured.</strong> Set your environment variables before making calls.
+    </div>
+  </div>
+
+  <!-- Step 1: Upload Audio -->
+  <div class="card">
+    <div class="card-title"><span>🎵</span> Step 1 — Upload Reminder Audio</div>
+    <div class="upload-zone" id="uploadZone">
+      <input type="file" id="audioFile" accept=".mp3,.wav,.ogg" />
+      <div class="upload-icon">🎙️</div>
+      <h3>Drop your audio file here</h3>
+      <p>MP3, WAV, or OGG · Max 10MB · ~30 seconds</p>
+    </div>
+    <div class="audio-ready" id="audioReady">
+      <div class="icon">✅</div>
+      <div class="info">
+        <strong id="audioName">reminder.mp3</strong>
+        <p id="audioMeta">Ready to play on calls</p>
+      </div>
+      <button class="btn-sm" onclick="document.getElementById('audioFile').click()">Change</button>
+    </div>
+    <audio id="audioPreview" controls style="display:none; margin-top: 14px;"></audio>
+  </div>
+
+  <!-- Step 2: Make Single Call -->
+  <div class="card">
+    <div class="card-title"><span>📱</span> Step 2 — Make a Single Call</div>
+    <div class="input-group">
+      <label>PHONE NUMBER (E.164 format)</label>
+      <div class="phone-row">
+        <input
+          type="tel"
+          id="phoneInput"
+          placeholder="+919876543210"
+          maxlength="16"
+        />
+        <button class="btn-call" id="callBtn" onclick="makeCall()">
+          <span>📞</span> Call Now
+        </button>
+      </div>
+    </div>
+    <p class="call-hint">Include country code — India: +91, US: +1</p>
+  </div>
+
+  <!-- Step 2b: Bulk Upload -->
+  <div class="card">
+    <div class="card-title"><span>📊</span> Step 2b — Bulk Upload (Excel/CSV)</div>
+    <div class="upload-zone" id="bulkUploadZone">
+      <input type="file" id="bulkFile" accept=".xlsx,.csv" />
+      <div class="upload-icon">📁</div>
+      <h3>Drop your Excel or CSV file here</h3>
+      <p>Must have "Phone" or "Phone Number" column · Up to 1000 numbers</p>
+    </div>
+    
+    <!-- Bulk file preview -->
+    <div id="bulkPreview" class="preview-table hidden">
+      <h4>Preview (First 10 numbers)</h4>
+      <table>
+        <tbody id="bulkPreviewRows"></tbody>
+      </table>
+      <p id="totalCountLabel" style="margin-top: 12px; font-size: 13px; color: var(--muted2);"></p>
+      <div id="validationErrors" style="margin-top: 12px; color: var(--red); font-size: 12px;"></div>
+    </div>
+
+    <!-- Bulk start button -->
+    <div class="btn-row" id="bulkButtonRow" style="display: none;">
+      <button class="btn" onclick="resetBulkUpload()">← Back</button>
+      <button class="btn primary" id="startBulkBtn" onclick="startBulkCall()">Start Bulk Call</button>
+    </div>
+  </div>
+
+  <!-- Bulk Progress -->
+  <div class="card hidden" id="bulkProgressCard">
+    <div class="card-title"><span>📈</span> Bulk Call Progress</div>
+    
+    <div class="progress-container">
+      <div class="progress-label">
+        <span>Progress</span>
+        <span id="progressPercent">0%</span>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" id="progressFill" style="width: 0%;"></div>
+      </div>
+      <p style="margin-top: 8px; font-size: 13px; color: var(--muted2); text-align: center;" id="progressText">0 of 0 calls completed</p>
+    </div>
+
+    <!-- Results table -->
+    <div class="results-table">
+      <h4>Results</h4>
+      <table>
+        <thead>
+          <tr>
+            <th>Phone</th>
+            <th>Status</th>
+            <th>Call SID</th>
+            <th>Timestamp</th>
+          </tr>
+        </thead>
+        <tbody id="bulkResultsBody">
+          <tr><td colspan="4" style="text-align: center; padding: 20px; color: var(--muted);">Waiting for results...</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Action buttons -->
+    <div class="btn-row">
+      <button class="btn danger" id="cancelBulkBtn" onclick="cancelBulkJob()">Cancel Job</button>
+      <button class="btn" id="downloadCSVBtn" onclick="downloadResults()" style="display: none;">Download CSV</button>
+    </div>
+  </div>
+
+  <!-- Call Log -->
+  <div class="card">
+    <div class="card-title-row">
+      <div class="card-title"><span>📋</span> Call Log</div>
+      <button class="refresh-btn" onclick="loadLog()">↻ Refresh</button>
+    </div>
+    <div id="logContainer">
+      <div class="log-empty">No calls yet. Make your first call above.</div>
+    </div>
+  </div>
+
+
+
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast">
+  <span id="toastIcon">✅</span>
+  <div id="toastMsg">Message</div>
+</div>
+
+<script>
+  const API = '';  // same origin
+  let currentBulkJobId = null;
+  let bulkPollingInterval = null;
+
+  // ── Toast ──────────────────────────────────────────────
+  function showToast(msg, type = 'success') {
+    const t = document.getElementById('toast');
+    document.getElementById('toastIcon').textContent = type === 'success' ? '✅' : '❌';
+    document.getElementById('toastMsg').textContent = msg;
+    t.className = `toast ${type} show`;
+    setTimeout(() => t.className = `toast ${type}`, 3500);
+  }
+
+  // ── System status check ────────────────────────────────
+  async function checkStatus() {
+    try {
+      console.log('[AutoCall] Checking system status...');
+      const r = await fetch('/config-status');
+      const d = await r.json();
+      console.log('[AutoCall] Config status:', d);
+      
+      const dot = document.getElementById('systemDot');
+      const label = document.getElementById('systemStatus');
+      const banner = document.getElementById('configBanner');
+
+      if (d.twilio_configured && d.audio_ready) {
+        dot.className = 'dot green';
+        label.textContent = 'System Ready';
+        banner.classList.remove('show');
+        console.log('[AutoCall] ✅ System is fully configured');
+      } else if (d.twilio_configured) {
+        dot.className = 'dot amber';
+        label.textContent = 'Upload Audio';
+        banner.classList.remove('show');
+        console.log('[AutoCall] ⚠️ Twilio configured, waiting for audio');
+      } else {
+        dot.className = 'dot';
+        label.textContent = 'Not Configured';
+        banner.classList.add('show');
+        console.log('[AutoCall] ❌ Twilio NOT configured');
+        console.log('[AutoCall] Set TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_PHONE_NUMBER, and SERVER_URL in .env file');
+      }
+    } catch (e) {
+      console.error('[AutoCall] Error checking status:', e);
+    }
+  }
+
+  // ── Audio upload ───────────────────────────────────────
+  const uploadZone = document.getElementById('uploadZone');
+  const fileInput = document.getElementById('audioFile');
+
+  uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag'); });
+  uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag'));
+  uploadZone.addEventListener('drop', e => {
+    e.preventDefault();
+    uploadZone.classList.remove('drag');
+    const f = e.dataTransfer.files[0];
+    if (f) handleFile(f);
+  });
+
+  fileInput.addEventListener('change', e => {
+    if (e.target.files[0]) handleFile(e.target.files[0]);
+  });
+
+  async function handleFile(file) {
+    console.log('[AutoCall] File selected:', file.name, `(${(file.size/1024).toFixed(0)} KB)`);
+    const preview = document.getElementById('audioPreview');
+    preview.src = URL.createObjectURL(file);
+    preview.style.display = 'block';
+
+    const form = new FormData();
+    form.append('file', file);
+
+    try {
+      console.log('[AutoCall] Uploading audio...');
+      const r = await fetch('/upload-audio', { method: 'POST', body: form });
+      const d = await r.json();
+      console.log('[AutoCall] Upload response:', r.status, d);
+
+      if (r.ok) {
+        document.getElementById('audioName').textContent = file.name;
+        const secs = Math.round(file.size / 16000);
+        document.getElementById('audioMeta').textContent = `${(file.size/1024).toFixed(0)} KB · ~${secs}s`;
+        document.getElementById('audioReady').classList.add('show');
+        showToast('Audio uploaded successfully!');
+        console.log('[AutoCall] ✅ Audio uploaded successfully');
+        checkStatus();
+      } else {
+        console.error('[AutoCall] Upload failed:', d.detail);
+        showToast(d.detail || 'Upload failed', 'error');
+      }
+    } catch (e) {
+      console.error('[AutoCall] Upload error:', e);
+      showToast('Upload failed — is the server running?', 'error');
+    }
+  }
+
+  // ── Make call ─────────────────────────────────────────
+  async function makeCall() {
+    const phone = document.getElementById('phoneInput').value.trim();
+    if (!phone) { showToast('Enter a phone number', 'error'); return; }
+
+    console.log('[AutoCall] Make call request for:', phone);
+
+    const btn = document.getElementById('callBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span>⏳</span> Calling...';
+
+    try {
+      const form = new FormData();
+      form.append('phone_number', phone);
+
+      console.log('[AutoCall] Sending call request to /make-call...');
+      const r = await fetch('/make-call', { method: 'POST', body: form });
+      const d = await r.json();
+      
+      console.log('[AutoCall] Response status:', r.status);
+      console.log('[AutoCall] Response body:', d);
+
+      if (r.ok) {
+        console.log('[AutoCall] ✅ Call initiated successfully! SID:', d.call_sid);
+        showToast(`Call initiated to ${phone}! SID: ${d.call_sid.slice(0,12)}...`);
+        document.getElementById('phoneInput').value = '';
+        setTimeout(loadLog, 2000);
+      } else {
+        const errorMsg = d.detail || 'Call failed';
+        console.error('[AutoCall] ❌ Call failed:', errorMsg);
+        showToast(errorMsg, 'error');
+      }
+    } catch (e) {
+      console.error('[AutoCall] Exception:', e);
+      showToast('Error — is the server running?', 'error');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '<span>📞</span> Call Now';
+    }
+  }
+
+  // Enter key support
+  document.getElementById('phoneInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') makeCall();
+  });
+
+  // ── Bulk Upload ────────────────────────────────────────
+  const bulkUploadZone = document.getElementById('bulkUploadZone');
+  const bulkFileInput = document.getElementById('bulkFile');
+
+  bulkUploadZone.addEventListener('dragover', e => { e.preventDefault(); bulkUploadZone.classList.add('drag'); });
+  bulkUploadZone.addEventListener('dragleave', () => bulkUploadZone.classList.remove('drag'));
+  bulkUploadZone.addEventListener('drop', e => {
+    e.preventDefault();
+    bulkUploadZone.classList.remove('drag');
+    const f = e.dataTransfer.files[0];
+    if (f) handleBulkFile(f);
+  });
+
+  bulkFileInput.addEventListener('change', e => {
+    if (e.target.files[0]) handleBulkFile(e.target.files[0]);
+  });
+
+  async function handleBulkFile(file) {
+    console.log('[AutoCall] Bulk file selected:', file.name);
+    
+    if (!file.name.endsWith('.xlsx') && !file.name.endsWith('.csv')) {
+      showToast('File must be .xlsx or .csv format', 'error');
+      return;
+    }
+
+    const form = new FormData();
+    form.append('file', file);
+
+    try {
+      console.log('[AutoCall] Uploading bulk file...');
+      const r = await fetch('/upload-bulk', { method: 'POST', body: form });
+      const d = await r.json();
+      console.log('[AutoCall] Bulk upload response:', d);
+
+      if (r.ok) {
+        currentBulkJobId = d.job_id;
+        console.log('[AutoCall] ✅ Bulk file processed. Job ID:', d.job_id);
+        
+        // Show preview
+        showBulkPreview(d.preview_numbers, d.total_count, d.validation_errors);
+        showToast(`${d.total_count} numbers loaded successfully!`);
+      } else {
+        showToast(d.detail || 'Upload failed', 'error');
+      }
+    } catch (e) {
+      console.error('[AutoCall] Bulk upload error:', e);
+      showToast('Upload failed — is the server running?', 'error');
+    }
+  }
+
+  function showBulkPreview(numbers, total, errors) {
+    const preview = document.getElementById('bulkPreview');
+    const rows = document.getElementById('bulkPreviewRows');
+    const label = document.getElementById('totalCountLabel');
+    const errorsDiv = document.getElementById('validationErrors');
+    const buttons = document.getElementById('bulkButtonRow');
+
+    // Preview rows
+    rows.innerHTML = numbers.map(n => `<tr><td>${n}</td></tr>`).join('');
+    
+    // Total count
+    label.textContent = `Total: ${total} numbers${numbers.length < total ? ` (showing first ${numbers.length})` : ''}`;
+    
+    // Errors
+    if (errors.length) {
+      errorsDiv.innerHTML = `<strong>⚠️ Validation errors:</strong><br>` + errors.slice(0, 3).map(e => `• ${e}`).join('<br>');
+      if (errors.length > 3) errorsDiv.innerHTML += `<br>... and ${errors.length - 3} more`;
+    } else {
+      errorsDiv.innerHTML = '';
+    }
+
+    preview.classList.remove('hidden');
+    buttons.style.display = 'flex';
+  }
+
+  function resetBulkUpload() {
+    currentBulkJobId = null;
+    document.getElementById('bulkPreview').classList.add('hidden');
+    document.getElementById('bulkButtonRow').style.display = 'none';
+    document.getElementById('bulkFile').value = '';
+    document.getElementById('bulkProgressCard').classList.add('hidden');
+  }
+
+  async function startBulkCall() {
+    if (!currentBulkJobId) {
+      showToast('No job selected', 'error');
+      return;
+    }
+
+    console.log('[AutoCall] Starting bulk call for job:', currentBulkJobId);
+
+    try {
+      const r = await fetch(`/bulk-call-start/${currentBulkJobId}`, { method: 'POST' });
+      const d = await r.json();
+      console.log('[AutoCall] Bulk start response:', d);
+
+      if (r.ok) {
+        console.log('[AutoCall] ✅ Bulk call started!');
+        showToast('Bulk call started! Monitoring progress...');
+        
+        // Hide preview, show progress
+        document.getElementById('bulkPreview').classList.add('hidden');
+        document.getElementById('bulkButtonRow').style.display = 'none';
+        document.getElementById('bulkProgressCard').classList.remove('hidden');
+        
+        // Start polling
+        pollBulkProgress();
+        bulkPollingInterval = setInterval(pollBulkProgress, 2000);
+      } else {
+        showToast(d.detail || 'Failed to start bulk call', 'error');
+      }
+    } catch (e) {
+      console.error('[AutoCall] Error starting bulk call:', e);
+      showToast('Error starting bulk call', 'error');
+    }
+  }
+
+  async function pollBulkProgress() {
+    if (!currentBulkJobId) return;
+
+    try {
+      const r = await fetch(`/job-status/${currentBulkJobId}`);
+      const job = await r.json();
+      
+      if (!r.ok) {
+        console.error('[AutoCall] Job not found:', currentBulkJobId);
+        return;
+      }
+
+      // Update progress bar
+      const percent = Math.round(job.percentage);
+      document.getElementById('progressFill').style.width = percent + '%';
+      document.getElementById('progressPercent').textContent = percent + '%';
+      document.getElementById('progressText').textContent = `${job.completed} of ${job.total} calls completed`;
+
+      // Update results table
+      const tbody = document.getElementById('bulkResultsBody');
+      if (job.results.length) {
+        tbody.innerHTML = job.results.map(r => `
+          <tr>
+            <td>${r.phone}</td>
+            <td>
+              <span class="status-cell status-${r.status}">${r.status}</span>
+            </td>
+            <td>${r.call_sid ? r.call_sid.substring(0, 12) + '…' : '—'}</td>
+            <td>${new Date(r.timestamp).toLocaleTimeString()}</td>
+          </tr>
+        `).join('');
+      }
+
+      // Check if complete
+      if (job.status === 'completed' || job.status === 'cancelled') {
+        clearInterval(bulkPollingInterval);
+        console.log('[AutoCall] ✅ Bulk job finished:', job.status);
+        document.getElementById('cancelBulkBtn').style.display = 'none';
+        document.getElementById('downloadCSVBtn').style.display = 'inline-block';
+        showToast(`Bulk call ${job.status}! ${job.completed}/${job.total} completed.`);
+      }
+    } catch (e) {
+      console.error('[AutoCall] Error polling progress:', e);
+    }
+  }
+
+  async function cancelBulkJob() {
+    if (!currentBulkJobId) return;
+
+    console.log('[AutoCall] Cancelling bulk job:', currentBulkJobId);
+
+    try {
+      const r = await fetch(`/bulk-cancel/${currentBulkJobId}`, { method: 'POST' });
+      const d = await r.json();
+
+      if (r.ok) {
+        showToast('Cancellation requested. Job will stop after current call.');
+        document.getElementById('cancelBulkBtn').disabled = true;
+      } else {
+        showToast(d.detail || 'Failed to cancel', 'error');
+      }
+    } catch (e) {
+      console.error('[AutoCall] Error cancelling:', e);
+      showToast('Error cancelling job', 'error');
+    }
+  }
+
+  function downloadResults() {
+    if (!currentBulkJobId) return;
+    window.location.href = `/bulk-results/${currentBulkJobId}`;
+  }
+
+  // ── Call log ──────────────────────────────────────────
+  async function loadLog() {
+    try {
+      console.log('[AutoCall] Loading call log...');
+      const r = await fetch('/call-log');
+      const data = await r.json();
+      console.log('[AutoCall] Call log loaded:', data.length, 'calls');
+      const container = document.getElementById('logContainer');
+
+      if (!data.length) {
+        container.innerHTML = '<div class="log-empty">No calls yet. Make your first call above.</div>';
+        return;
+      }
+
+      const statusClass = s => {
+        const map = { completed:'completed', 'in-progress':'in-progress', initiated:'initiated', ringing:'ringing', failed:'failed', busy:'busy', 'no-answer':'no-answer', queued:'queued' };
+        return map[s] || '';
+      };
+
+      container.innerHTML = `<table class="log-table">
+        <thead><tr>
+          <th>Phone Number</th>
+          <th>Status</th>
+          <th>Call SID</th>
+        </tr></thead>
+        <tbody>
+          ${data.map(c => `<tr>
+            <td class="phone">${c.to}</td>
+            <td><span class="badge ${statusClass(c.status)}">${c.status}</span></td>
+            <td>${c.sid.slice(0,18)}…</td>
+          </tr>`).join('')}
+        </tbody>
+      </table>`;
+    } catch (e) {
+      console.error('[AutoCall] Error loading call log:', e);
+    }
+  }
+
+  // ── Init ──────────────────────────────────────────────
+  console.log('[AutoCall] 🚀 Application starting...');
+  console.log('[AutoCall] Features: Single Calls, Bulk Calling, Cloudinary Audio Hosting');
+  console.log('[AutoCall] Open browser DevTools (F12) to see debug logs with [AutoCall] prefix');
+  checkStatus();
+  loadLog();
+  setInterval(loadLog, 10000);
+  console.log('[AutoCall] ✅ Application initialized.');
+</script>
+</body>
+</html>

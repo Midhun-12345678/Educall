@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EduCall — Automated Reminder System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0b0f1a;
+      --surface: #111827;
+      --surface2: #1a2236;
+      --border: #1e2d45;
+      --accent: #3b82f6;
+      --accent2: #60a5fa;
+      --green: #10b981;
+      --red: #ef4444;
+      --amber: #f59e0b;
+      --text: #f1f5f9;
+      --muted: #64748b;
+      --muted2: #94a3b8;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── Background mesh ── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 60% 40% at 20% 10%, rgba(59,130,246,0.07) 0%, transparent 60%),
+        radial-gradient(ellipse 50% 60% at 80% 80%, rgba(16,185,129,0.05) 0%, transparent 60%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .wrap { position: relative; z-index: 1; max-width: 860px; margin: 0 auto; padding: 0 24px 80px; }
+
+    /* ── Header ── */
+    header {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 36px 0 48px;
+    }
+    .logo {
+      width: 44px; height: 44px;
+      background: linear-gradient(135deg, var(--accent), var(--green));
+      border-radius: 12px;
+      display: grid; place-items: center;
+      font-size: 20px;
+    }
+    .brand h1 {
+      font-family: 'Syne', sans-serif;
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+    }
+    .brand p { font-size: 13px; color: var(--muted2); margin-top: 2px; }
+
+    .status-bar {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted2);
+    }
+    .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+    .dot.green { background: var(--green); box-shadow: 0 0 8px var(--green); animation: pulse 2s infinite; }
+    .dot.amber { background: var(--amber); }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.5} }
+
+    /* ── Cards ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px;
+      margin-bottom: 20px;
+    }
+    .card-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      color: var(--muted2);
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .card-title span { font-size: 16px; }
+
+    /* ── Config banner ── */
+    .config-banner {
+      background: rgba(245,158,11,0.08);
+      border: 1px solid rgba(245,158,11,0.25);
+      border-radius: 10px;
+      padding: 14px 18px;
+      font-size: 13px;
+      color: var(--amber);
+      margin-bottom: 20px;
+      display: none;
+      align-items: flex-start;
+      gap: 10px;
+      line-height: 1.5;
+    }
+    .config-banner.show { display: flex; }
+
+    /* ── Upload zone ── */
+    .upload-zone {
+      border: 2px dashed var(--border);
+      border-radius: 12px;
+      padding: 36px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      position: relative;
+    }
+    .upload-zone:hover, .upload-zone.drag { border-color: var(--accent); background: rgba(59,130,246,0.04); }
+    .upload-zone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+    .upload-icon { font-size: 32px; margin-bottom: 12px; }
+    .upload-zone h3 { font-family: 'Syne', sans-serif; font-size: 15px; font-weight: 700; margin-bottom: 6px; }
+    .upload-zone p { font-size: 13px; color: var(--muted2); }
+
+    .audio-ready {
+      display: none;
+      align-items: center;
+      gap: 12px;
+      background: rgba(16,185,129,0.08);
+      border: 1px solid rgba(16,185,129,0.25);
+      border-radius: 10px;
+      padding: 14px 18px;
+      margin-top: 14px;
+    }
+    .audio-ready.show { display: flex; }
+    .audio-ready .icon { font-size: 20px; }
+    .audio-ready .info { flex: 1; }
+    .audio-ready .info strong { font-size: 14px; color: var(--green); }
+    .audio-ready .info p { font-size: 12px; color: var(--muted2); margin-top: 2px; }
+    .btn-sm {
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-family: 'DM Sans', sans-serif;
+      font-weight: 500;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface2);
+      color: var(--muted2);
+      transition: all 0.2s;
+    }
+    .btn-sm:hover { border-color: var(--accent); color: var(--accent2); }
+
+    audio { width: 100%; margin-top: 10px; border-radius: 8px; }
+
+    /* ── Phone input ── */
+    .input-group { position: relative; }
+    .input-group label {
+      display: block;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted2);
+      margin-bottom: 8px;
+      letter-spacing: 0.5px;
+    }
+    .phone-row { display: flex; gap: 10px; }
+    .input-group input {
+      flex: 1;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      font-size: 16px;
+      font-family: 'DM Sans', sans-serif;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.2s;
+      letter-spacing: 1px;
+    }
+    .input-group input:focus { border-color: var(--accent); }
+    .input-group input::placeholder { color: var(--muted); font-size: 14px; letter-spacing: 0; }
+
+    .btn-call {
+      padding: 14px 28px;
+      background: linear-gradient(135deg, var(--accent), #2563eb);
+      border: none;
+      border-radius: 10px;
+      color: #fff;
+      font-family: 'Syne', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn-call:hover { transform: translateY(-1px); box-shadow: 0 8px 24px rgba(59,130,246,0.3); }
+    .btn-call:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
+
+    .call-hint { font-size: 12px; color: var(--muted); margin-top: 10px; }
+
+    /* ── Toast ── */
+    .toast {
+      position: fixed;
+      top: 24px; right: 24px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 18px;
+      font-size: 13px;
+      max-width: 320px;
+      z-index: 999;
+      transform: translateX(120%);
+      transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1);
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+    }
+    .toast.show { transform: translateX(0); }
+    .toast.success { border-color: rgba(16,185,129,0.4); }
+    .toast.error { border-color: rgba(239,68,68,0.4); }
+
+    /* ── Call log ── */
+    .log-empty { text-align: center; padding: 32px; color: var(--muted); font-size: 14px; }
+
+    .log-table { width: 100%; border-collapse: collapse; }
+    .log-table th {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--muted);
+      padding: 10px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+    .log-table td {
+      padding: 12px;
+      font-size: 13px;
+      border-bottom: 1px solid rgba(30,45,69,0.6);
+      color: var(--muted2);
+    }
+    .log-table tr:last-child td { border-bottom: none; }
+    .log-table .phone { color: var(--text); font-weight: 500; font-size: 14px; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .badge.completed { background: rgba(16,185,129,0.12); color: var(--green); }
+    .badge.in-progress, .badge.initiated, .badge.ringing { background: rgba(59,130,246,0.12); color: var(--accent2); }
+    .badge.failed, .badge.busy, .badge.no-answer { background: rgba(239,68,68,0.12); color: var(--red); }
+    .badge.queued { background: rgba(245,158,11,0.12); color: var(--amber); }
+
+    .refresh-btn {
+      margin-left: auto;
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--muted2);
+      font-size: 12px;
+      padding: 5px 12px;
+      cursor: pointer;
+      font-family: 'DM Sans', sans-serif;
+      transition: all 0.2s;
+    }
+    .refresh-btn:hover { border-color: var(--accent); color: var(--accent2); }
+
+    .card-title-row { display: flex; align-items: center; margin-bottom: 20px; }
+    .card-title-row .card-title { margin-bottom: 0; }
+
+    /* ── Setup steps ── */
+    .steps { display: flex; flex-direction: column; gap: 14px; }
+    .step { display: flex; gap: 14px; align-items: flex-start; }
+    .step-num {
+      width: 28px; height: 28px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 50%;
+      display: grid; place-items: center;
+      font-family: 'Syne', sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent2);
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+    .step-body strong { font-size: 14px; display: block; margin-bottom: 4px; }
+    .step-body p { font-size: 13px; color: var(--muted2); line-height: 1.5; }
+    .step-body code {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 1px 7px;
+      font-size: 12px;
+      color: var(--accent2);
+      font-family: monospace;
+    }
+    a { color: var(--accent2); }
+  </style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- Header -->
+  <header>
+    <div class="logo">📞</div>
+    <div class="brand">
+      <h1>EduCall</h1>
+      <p>Automated Reminder System</p>
+    </div>
+    <div class="status-bar">
+      <div class="dot" id="systemDot"></div>
+      <span id="systemStatus">Checking...</span>
+    </div>
+  </header>
+
+  <!-- Config warning -->
+  <div class="config-banner" id="configBanner">
+    ⚠️ &nbsp;
+    <div>
+      <strong>Twilio not configured.</strong> Set your environment variables before making calls.
+      See the <strong>Setup Guide</strong> below for instructions.
+    </div>
+  </div>
+
+  <!-- Step 1: Upload Audio -->
+  <div class="card">
+    <div class="card-title"><span>🎵</span> Step 1 — Upload Reminder Audio</div>
+    <div class="upload-zone" id="uploadZone">
+      <input type="file" id="audioFile" accept=".mp3,.wav,.ogg" />
+      <div class="upload-icon">🎙️</div>
+      <h3>Drop your audio file here</h3>
+      <p>MP3, WAV, or OGG · Max 10MB · ~30 seconds</p>
+    </div>
+    <div class="audio-ready" id="audioReady">
+      <div class="icon">✅</div>
+      <div class="info">
+        <strong id="audioName">reminder.mp3</strong>
+        <p id="audioMeta">Ready to play on calls</p>
+      </div>
+      <button class="btn-sm" onclick="document.getElementById('audioFile').click()">Change</button>
+    </div>
+    <audio id="audioPreview" controls style="display:none; margin-top: 14px;"></audio>
+  </div>
+
+  <!-- Step 2: Make Call -->
+  <div class="card">
+    <div class="card-title"><span>📱</span> Step 2 — Make a Call</div>
+    <div class="input-group">
+      <label>PHONE NUMBER (E.164 format)</label>
+      <div class="phone-row">
+        <input
+          type="tel"
+          id="phoneInput"
+          placeholder="+919876543210"
+          maxlength="16"
+        />
+        <button class="btn-call" id="callBtn" onclick="makeCall()">
+          <span>📞</span> Call Now
+        </button>
+      </div>
+    </div>
+    <p class="call-hint">Include country code — India: +91, US: +1</p>
+  </div>
+
+  <!-- Call Log -->
+  <div class="card">
+    <div class="card-title-row">
+      <div class="card-title"><span>📋</span> Call Log</div>
+      <button class="refresh-btn" onclick="loadLog()">↻ Refresh</button>
+    </div>
+    <div id="logContainer">
+      <div class="log-empty">No calls yet. Make your first call above.</div>
+    </div>
+  </div>
+
+  <!-- Setup Guide -->
+  <div class="card">
+    <div class="card-title"><span>🛠</span> Setup Guide</div>
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">1</div>
+        <div class="step-body">
+          <strong>Create a Twilio account</strong>
+          <p>Go to <a href="https://twilio.com" target="_blank">twilio.com</a> and sign up. Free trial gives you $15 credit.</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <div class="step-body">
+          <strong>Get your credentials</strong>
+          <p>From Twilio Console → copy <code>Account SID</code> and <code>Auth Token</code>. Also buy/get a Twilio phone number.</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <div class="step-body">
+          <strong>Set environment variables</strong>
+          <p>Copy <code>.env.example</code> to <code>.env</code> and fill in your credentials. Then restart the server.</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">4</div>
+        <div class="step-body">
+          <strong>Expose with ngrok (local dev)</strong>
+          <p>Run <code>ngrok http 8000</code> and paste the HTTPS URL as <code>SERVER_URL</code> in your <code>.env</code>. Twilio needs a public URL to fetch TwiML.</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">5</div>
+        <div class="step-body">
+          <strong>Verify recipient number (trial only)</strong>
+          <p>In Twilio Console → Phone Numbers → Verified Caller IDs — add the number you want to call during trial.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast">
+  <span id="toastIcon">✅</span>
+  <div id="toastMsg">Message</div>
+</div>
+
+<script>
+  const API = '';  // same origin
+
+  // ── Toast ──────────────────────────────────────────────
+  function showToast(msg, type = 'success') {
+    const t = document.getElementById('toast');
+    document.getElementById('toastIcon').textContent = type === 'success' ? '✅' : '❌';
+    document.getElementById('toastMsg').textContent = msg;
+    t.className = `toast ${type} show`;
+    setTimeout(() => t.className = `toast ${type}`, 3500);
+  }
+
+  // ── System status check ────────────────────────────────
+  async function checkStatus() {
+    try {
+      console.log('[AutoCall] Checking system status...');
+      const r = await fetch('/config-status');
+      const d = await r.json();
+      console.log('[AutoCall] Config status:', d);
+      
+      const dot = document.getElementById('systemDot');
+      const label = document.getElementById('systemStatus');
+      const banner = document.getElementById('configBanner');
+
+      if (d.twilio_configured && d.audio_ready) {
+        dot.className = 'dot green';
+        label.textContent = 'System Ready';
+        banner.classList.remove('show');
+        console.log('[AutoCall] ✅ System is fully configured');
+      } else if (d.twilio_configured) {
+        dot.className = 'dot amber';
+        label.textContent = 'Upload Audio';
+        banner.classList.remove('show');
+        console.log('[AutoCall] ⚠️ Twilio configured, waiting for audio');
+      } else {
+        dot.className = 'dot';
+        label.textContent = 'Not Configured';
+        banner.classList.add('show');
+        console.log('[AutoCall] ❌ Twilio NOT configured');
+        console.log('[AutoCall] Set TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_PHONE_NUMBER, and SERVER_URL in .env file');
+      }
+    } catch (e) {
+      console.error('[AutoCall] Error checking status:', e);
+    }
+  }
+
+  // ── Audio upload ───────────────────────────────────────
+  const uploadZone = document.getElementById('uploadZone');
+  const fileInput = document.getElementById('audioFile');
+
+  uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag'); });
+  uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag'));
+  uploadZone.addEventListener('drop', e => {
+    e.preventDefault();
+    uploadZone.classList.remove('drag');
+    const f = e.dataTransfer.files[0];
+    if (f) handleFile(f);
+  });
+
+  fileInput.addEventListener('change', e => {
+    if (e.target.files[0]) handleFile(e.target.files[0]);
+  });
+
+  async function handleFile(file) {
+    console.log('[AutoCall] File selected:', file.name, `(${(file.size/1024).toFixed(0)} KB)`);
+    const preview = document.getElementById('audioPreview');
+    preview.src = URL.createObjectURL(file);
+    preview.style.display = 'block';
+
+    const form = new FormData();
+    form.append('file', file);
+
+    try {
+      console.log('[AutoCall] Uploading audio...');
+      const r = await fetch('/upload-audio', { method: 'POST', body: form });
+      const d = await r.json();
+      console.log('[AutoCall] Upload response:', r.status, d);
+
+      if (r.ok) {
+        document.getElementById('audioName').textContent = file.name;
+        const secs = Math.round(file.size / 16000);
+        document.getElementById('audioMeta').textContent = `${(file.size/1024).toFixed(0)} KB · ~${secs}s`;
+        document.getElementById('audioReady').classList.add('show');
+        showToast('Audio uploaded successfully!');
+        console.log('[AutoCall] ✅ Audio uploaded successfully');
+        checkStatus();
+      } else {
+        console.error('[AutoCall] Upload failed:', d.detail);
+        showToast(d.detail || 'Upload failed', 'error');
+      }
+    } catch (e) {
+      console.error('[AutoCall] Upload error:', e);
+      showToast('Upload failed — is the server running?', 'error');
+    }
+  }
+
+  // ── Make call ─────────────────────────────────────────
+  async function makeCall() {
+    const phone = document.getElementById('phoneInput').value.trim();
+    if (!phone) { showToast('Enter a phone number', 'error'); return; }
+
+    console.log('[AutoCall] Make call request for:', phone);
+
+    const btn = document.getElementById('callBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span>⏳</span> Calling...';
+
+    try {
+      const form = new FormData();
+      form.append('phone_number', phone);
+
+      console.log('[AutoCall] Sending call request to /make-call...');
+      const r = await fetch('/make-call', { method: 'POST', body: form });
+      const d = await r.json();
+      
+      console.log('[AutoCall] Response status:', r.status);
+      console.log('[AutoCall] Response body:', d);
+
+      if (r.ok) {
+        console.log('[AutoCall] ✅ Call initiated successfully! SID:', d.call_sid);
+        showToast(`Call initiated to ${phone}! SID: ${d.call_sid.slice(0,12)}...`);
+        document.getElementById('phoneInput').value = '';
+        setTimeout(loadLog, 2000);
+      } else {
+        const errorMsg = d.detail || 'Call failed';
+        console.error('[AutoCall] ❌ Call failed:', errorMsg);
+        showToast(errorMsg, 'error');
+      }
+    } catch (e) {
+      console.error('[AutoCall] Exception:', e);
+      showToast('Error — is the server running?', 'error');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '<span>📞</span> Call Now';
+    }
+  }
+
+  // Enter key support
+  document.getElementById('phoneInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') makeCall();
+  });
+
+  // ── Call log ──────────────────────────────────────────
+  async function loadLog() {
+    try {
+      console.log('[AutoCall] Loading call log...');
+      const r = await fetch('/call-log');
+      const data = await r.json();
+      console.log('[AutoCall] Call log loaded:', data.length, 'calls');
+      const container = document.getElementById('logContainer');
+
+      if (!data.length) {
+        container.innerHTML = '<div class="log-empty">No calls yet. Make your first call above.</div>';
+        return;
+      }
+
+      const statusClass = s => {
+        const map = { completed:'completed', 'in-progress':'in-progress', initiated:'initiated', ringing:'ringing', failed:'failed', busy:'busy', 'no-answer':'no-answer', queued:'queued' };
+        return map[s] || '';
+      };
+
+      container.innerHTML = `<table class="log-table">
+        <thead><tr>
+          <th>Phone Number</th>
+          <th>Status</th>
+          <th>Call SID</th>
+        </tr></thead>
+        <tbody>
+          ${data.map(c => `<tr>
+            <td class="phone">${c.to}</td>
+            <td><span class="badge ${statusClass(c.status)}">${c.status}</span></td>
+            <td>${c.sid.slice(0,18)}…</td>
+          </tr>`).join('')}
+        </tbody>
+      </table>`;
+    } catch (e) {
+      console.error('[AutoCall] Error loading call log:', e);
+    }
+  }
+
+  // ── Init ──────────────────────────────────────────────
+  console.log('[AutoCall] 🚀 Application starting...');
+  console.log('[AutoCall] Visit http://127.0.0.1:8000 (or your ngrok URL)');
+  console.log('[AutoCall] Open browser DevTools (F12) to see debug logs with [AutoCall] prefix');
+  checkStatus();
+  loadLog();
+  setInterval(loadLog, 10000);
+  console.log('[AutoCall] ✅ Application initialized. Check /debug endpoint for configuration details.');
+</script>
+</body>
+</html>
